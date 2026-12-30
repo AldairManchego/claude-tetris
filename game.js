@@ -27,6 +27,7 @@ const PIECES = [
 ];
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
+const MAX_START_LEVEL = 10;
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
@@ -39,8 +40,22 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const resumeBtn = document.getElementById('resume-btn');
+const controlsBtn = document.getElementById('controls-btn');
+const pauseControls = document.getElementById('pause-controls');
+const startLevelSelect = document.getElementById('start-level');
 
-let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let board, current, next, score, lines, level, baseLevel, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+
+// Chosen in the pause menu for the next game, so init() must not reset it.
+let startLevel = 1;
+
+// Keys whose press started during play. Auto-repeat of any other key (e.g. one
+// pressed while the menu was open) is ignored.
+const gameKeys = new Set();
+
+// True while the Space press that opened the pause menu is still held.
+let pausedWithSpace = false;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -93,6 +108,10 @@ function merge() {
         board[current.y + r][current.x + c] = current.shape[r][c];
 }
 
+function dropIntervalFor(lvl) {
+  return Math.max(100, 1000 - (lvl - 1) * 90);
+}
+
 function clearLines() {
   let cleared = 0;
   for (let r = ROWS - 1; r >= 0; r--) {
@@ -106,8 +125,8 @@ function clearLines() {
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
-    dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+    level = baseLevel + Math.floor(lines / 10);
+    dropInterval = dropIntervalFor(level);
     updateHUD();
   }
 }
@@ -223,21 +242,41 @@ function endGame() {
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+  overlay.classList.remove('hidden', 'pause-menu');
+}
+
+function showPauseMenu() {
+  overlayTitle.textContent = 'PAUSA';
+  overlayScore.textContent = '';
+  startLevelSelect.value = startLevel;
+  showControls(false);
+  overlay.classList.add('pause-menu');
   overlay.classList.remove('hidden');
+  resumeBtn.focus();
+}
+
+function hideOverlay() {
+  if (overlay.contains(document.activeElement)) document.activeElement.blur();
+  overlay.classList.add('hidden');
+}
+
+function showControls(visible) {
+  pauseControls.hidden = !visible;
+  controlsBtn.textContent = visible ? 'Ocultar controles' : 'Ver controles';
+  controlsBtn.setAttribute('aria-expanded', visible);
 }
 
 function togglePause() {
   if (gameOver) return;
   paused = !paused;
+  gameKeys.clear();
   if (!paused) {
-    overlay.classList.add('hidden');
+    hideOverlay();
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
-    overlayTitle.textContent = 'PAUSA';
-    overlayScore.textContent = '';
-    overlay.classList.remove('hidden');
+    showPauseMenu();
   }
 }
 
@@ -261,23 +300,44 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  baseLevel = startLevel;
+  level = baseLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = dropIntervalFor(level);
   dropAccum = 0;
   lastTime = performance.now();
+  gameKeys.clear();
   next = randomPiece();
   spawn();
   updateHUD();
-  overlay.classList.add('hidden');
+  hideOverlay();
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
-  if (paused || gameOver) return;
+  const menuOpen = paused || gameOver;
+  if (e.code === 'KeyP') {
+    if (!e.repeat) togglePause();
+    return;
+  }
+  if (e.code === 'Space') {
+    if (e.repeat) { e.preventDefault(); return; }
+    pausedWithSpace = false;
+    // Let a focused menu control handle Space natively.
+    if (menuOpen && e.target.closest('button, select')) return;
+    e.preventDefault();
+    togglePause();
+    pausedWithSpace = paused;
+    return;
+  }
+  if (menuOpen) {
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
+    return;
+  }
+  if (!e.repeat) gameKeys.add(e.code);
+  else if (!gameKeys.has(e.code)) return;
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
@@ -292,14 +352,29 @@ document.addEventListener('keydown', e => {
     case 'KeyX':
       tryRotate();
       break;
-    case 'Space':
-      e.preventDefault();
+    case 'KeyC':
+      if (e.ctrlKey || e.metaKey) return; // copy shortcut
       hardDrop();
       break;
   }
   updateHUD();
 });
 
+document.addEventListener('keyup', e => {
+  gameKeys.delete(e.code);
+  // Releasing the Space that opened the menu must not click the focused button.
+  if (e.code === 'Space' && pausedWithSpace) {
+    e.preventDefault();
+    pausedWithSpace = false;
+  }
+});
+
+for (let lvl = 1; lvl <= MAX_START_LEVEL; lvl++) startLevelSelect.add(new Option(lvl, lvl));
+pauseControls.append(document.querySelector('.panel .controls ul').cloneNode(true));
+
 restartBtn.addEventListener('click', init);
+resumeBtn.addEventListener('click', togglePause);
+controlsBtn.addEventListener('click', () => showControls(pauseControls.hidden));
+startLevelSelect.addEventListener('change', () => { startLevel = Number(startLevelSelect.value); });
 
 init();

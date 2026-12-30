@@ -142,7 +142,12 @@ kbd {
   color: #7aa2f7;
 }
 
-#restart-btn {
+/* Opciones exclusivas del menú de pausa (el overlay se comparte con game over) */
+.overlay:not(.pause-menu) .pause-only {
+  display: none;
+}
+
+.overlay-btn {
   margin-top: 8px;
   background: #7aa2f7;
   color: #0f0f17;
@@ -156,6 +161,43 @@ kbd {
   transition: background 0.15s;
 }
 
-#restart-btn:hover {
+.overlay-btn:hover {
   background: #9bbdff;
+}
+
+.overlay-btn:focus-visible,
+#start-level:focus-visible {
+  outline: 2px solid #e0e0e0;
+  outline-offset: 2px;
+}
+
+.pause-menu .overlay-btn {
+  width: 200px;
+  margin-top: 0;
+}
+
+.start-level {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 200px;
+  font-size: 14px;
+}
+
+.start-level-note {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #888;
+}
+
+#start-level {
+  background: #22223a;
+  color: #e0e0e0;
+  border: 1px solid #3a3a5a;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
 }
