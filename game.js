@@ -106,6 +106,11 @@ const SKINS = {
   },
 };
 
+const RECORDS_KEY = 'tetris-records';
+const MAX_RECORDS = 5;
+const MAX_NAME_LENGTH = 12; // must match maxlength of #record-name
+const DEFAULT_NAME = 'Jugador';
+
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
@@ -122,8 +127,18 @@ const controlsBtn = document.getElementById('controls-btn');
 const pauseControls = document.getElementById('pause-controls');
 const startLevelSelect = document.getElementById('start-level');
 const skinPicker = document.getElementById('skin-picker');
+const recordsEl = document.getElementById('records');
+const recordsBody = document.getElementById('records-body');
+const recordsStats = document.getElementById('records-stats');
+const recordForm = document.getElementById('record-form');
+const recordMsg = document.getElementById('record-msg');
+const recordName = document.getElementById('record-name');
+const resetRecordsBtn = document.getElementById('reset-records-btn');
 
 let board, current, next, score, lines, level, baseLevel, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let combo, bestCombo; // consecutive line-clearing pieces: current streak and best of this game
+let currentEntry;     // this game's entry in records.top, or null
+let records = loadRecords(); // persists across games, so init() does not reset it
 
 // Chosen in the pause menu for the next game, so init() must not reset it.
 let startLevel = 1;
@@ -203,6 +218,8 @@ function clearLines() {
       r++;
     }
   }
+  combo = cleared ? combo + 1 : 0;
+  bestCombo = Math.max(bestCombo, combo);
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
@@ -350,7 +367,94 @@ function applySkin(name) {
   if (current) {
     draw();
     drawNext();
+  } else {
+    // start screen: only the empty grid is visible
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
   }
+}
+
+function loadRecords() {
+  let data = null;
+  try {
+    data = JSON.parse(localStorage.getItem(RECORDS_KEY));
+  } catch { /* storage unavailable or corrupt: start empty */ }
+  const count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
+  const top = (Array.isArray(data?.top) ? data.top : [])
+    .map(e => ({
+      name: (typeof e?.name === 'string' && e.name.trim().slice(0, MAX_NAME_LENGTH)) || DEFAULT_NAME,
+      score: count(e?.score),
+    }))
+    .filter(e => e.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_RECORDS);
+  return { top, bestCombo: count(data?.bestCombo), maxLines: count(data?.maxLines) };
+}
+
+function saveRecords() {
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  } catch { /* storage unavailable: records last until the page is closed */ }
+}
+
+// The entry is stored right away under a default name, so it survives closing the page.
+function recordGame() {
+  records.bestCombo = Math.max(records.bestCombo, bestCombo);
+  records.maxLines = Math.max(records.maxLines, lines);
+  if (score > 0) {
+    const entry = { name: DEFAULT_NAME, score };
+    const rank = records.top.filter(e => e.score >= score).length;
+    if (rank < MAX_RECORDS) {
+      records.top.splice(rank, 0, entry);
+      records.top.length = Math.min(records.top.length, MAX_RECORDS);
+      currentEntry = entry;
+      recordMsg.textContent = `¡Entras en el top ${MAX_RECORDS}! Puesto ${rank + 1}`;
+    }
+  }
+  saveRecords();
+}
+
+function commitName() {
+  if (!currentEntry || recordForm.hidden) return;
+  currentEntry.name = recordName.value.trim() || DEFAULT_NAME;
+  recordForm.hidden = true;
+  saveRecords();
+}
+
+function renderRecords() {
+  recordsBody.replaceChildren();
+  records.top.forEach((entry, i) => {
+    const row = recordsBody.insertRow();
+    row.classList.toggle('current', entry === currentEntry);
+    for (const text of [`${i + 1}.`, entry.name, entry.score.toLocaleString()])
+      row.insertCell().textContent = text;
+  });
+  if (!records.top.length) {
+    const cell = recordsBody.insertRow().insertCell();
+    cell.className = 'records-empty';
+    cell.textContent = 'Sin récords todavía';
+  }
+  recordsStats.textContent = `Mejor combo: ${records.bestCombo} · Máx. líneas: ${records.maxLines}`;
+  recordsEl.hidden = false;
+}
+
+function resetRecords() {
+  if (!confirm('¿Borrar todos los récords?')) return;
+  records = { top: [], bestCombo: 0, maxLines: 0 };
+  currentEntry = null;
+  recordForm.hidden = true;
+  saveRecords();
+  renderRecords();
+}
+
+function showStart() {
+  gameOver = true; // no game in progress: disables controls and pause
+  overlayTitle.textContent = 'TETRIS';
+  overlayScore.textContent = '';
+  restartBtn.textContent = 'Jugar';
+  renderRecords();
+  overlay.classList.remove('hidden');
+  restartBtn.focus();
 }
 
 function endGame() {
@@ -358,7 +462,12 @@ function endGame() {
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+  recordGame();
+  renderRecords();
+  recordForm.hidden = !currentEntry;
+  recordName.value = '';
   overlay.classList.remove('hidden', 'pause-menu');
+  if (currentEntry) recordName.focus();
 }
 
 function showPauseMenu() {
@@ -413,11 +522,15 @@ function loop(ts) {
 }
 
 function init() {
+  commitName(); // restarting without pressing "Guardar" keeps the typed name
   board = createBoard();
   score = 0;
   lines = 0;
   baseLevel = startLevel;
   level = baseLevel;
+  combo = 0;
+  bestCombo = 0;
+  currentEntry = null;
   paused = false;
   gameOver = false;
   dropInterval = dropIntervalFor(level);
@@ -427,12 +540,19 @@ function init() {
   next = randomPiece();
   spawn();
   updateHUD();
+  recordsEl.hidden = true; // the pause overlay does not show them
+  restartBtn.textContent = 'Reiniciar';
   hideOverlay();
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
 
 document.addEventListener('keydown', e => {
+  if (e.target === recordName) {
+    // a key still held from the game must not fill the name
+    if (e.repeat && gameKeys.has(e.code)) e.preventDefault();
+    return;
+  }
   const menuOpen = paused || gameOver;
   if (e.code === 'KeyP') {
     if (!e.repeat) togglePause();
@@ -470,6 +590,7 @@ document.addEventListener('keydown', e => {
       break;
     case 'KeyC':
       if (e.ctrlKey || e.metaKey) return; // copy shortcut
+      e.preventDefault(); // game over focuses the name field, which must not receive this "c"
       hardDrop();
       break;
   }
@@ -507,5 +628,13 @@ skinPicker.addEventListener('click', e => {
   btn.blur();
 });
 
-applySkin(loadSkin());
-init();
+resetRecordsBtn.addEventListener('click', resetRecords);
+recordForm.addEventListener('submit', e => {
+  e.preventDefault();
+  commitName();
+  renderRecords();
+  restartBtn.focus();
+});
+
+applySkin(loadSkin()); // also draws the empty grid behind the start screen
+showStart();

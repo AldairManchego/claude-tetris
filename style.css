@@ -15,6 +15,7 @@
   --accent-hover: #9bbdff;
   --on-accent: #0f0f17;
   --danger: #e57373;
+  --highlight: #ffd54f;
   --surface: #1a1a25;
   --border: #2a2a3a;
   --border-width: 1px;
@@ -36,6 +37,7 @@
   --accent-hover: #8ff8ff;
   --on-accent: #000;
   --danger: #ff2bd6;
+  --highlight: #fff200;
   --surface: #000;
   --border: #00f0ff;
   --board-shadow: 0 0 24px rgba(0, 240, 255, 0.45);
@@ -55,6 +57,7 @@
   --accent-hover: #6a4b9f;
   --on-accent: #fff;
   --danger: #b8476a;
+  --highlight: #8a4b00;
   --surface: #fffafd;
   --border: #e0cfe4;
   --radius: 14px;
@@ -75,6 +78,7 @@
   --accent-hover: #fff59a;
   --on-accent: #1d2b53;
   --danger: #ff77a8;
+  --highlight: #ffcc27;
   --surface: #141c36;
   --border: #fff1e8;
   --border-width: 3px;
@@ -286,6 +290,98 @@ kbd {
   font-family: var(--font-value);
   font-size: 14px;
   color: var(--accent);
+}
+
+/* ---- Récords ---- */
+.overlay [hidden] {
+  display: none;
+}
+
+.records {
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.record-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.record-form label {
+  width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--highlight);
+}
+
+.record-form input {
+  width: 150px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--key-border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 14px;
+  user-select: text;
+}
+
+.records button {
+  background: var(--key-bg);
+  color: var(--key-text);
+  border: 1px solid var(--key-border);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.records button:hover {
+  border-color: var(--accent);
+}
+
+.records-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--muted);
+}
+
+.records table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-value);
+  font-size: 14px;
+}
+
+.records td {
+  padding: 4px 6px;
+  text-align: left;
+}
+
+.records td:last-child {
+  text-align: right;
+}
+
+.records .records-empty {
+  text-align: center;
+  color: var(--muted);
+}
+
+.records tr.current {
+  background: color-mix(in srgb, var(--highlight) 18%, transparent);
+  color: var(--highlight);
+  font-weight: 700;
+}
+
+.records-stats {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* Opciones exclusivas del menú de pausa (el overlay se comparte con game over) */
