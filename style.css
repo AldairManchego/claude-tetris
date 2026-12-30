@@ -4,10 +4,95 @@
   padding: 0;
 }
 
+/* ---- Skins ----
+   Cada skin redefine estas variables; los colores de los bloques están en SKINS (game.js). */
+:root {
+  --font: system-ui, -apple-system, sans-serif;
+  --font-value: 'Courier New', Courier, monospace;
+  --bg: #0f0f17;
+  --text: #e0e0e0;
+  --accent: #7aa2f7;
+  --accent-hover: #9bbdff;
+  --on-accent: #0f0f17;
+  --danger: #e57373;
+  --surface: #1a1a25;
+  --border: #2a2a3a;
+  --border-width: 1px;
+  --radius: 4px;
+  --board-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  --text-shadow: none;
+  --label: #555570;
+  --muted: #888;
+  --key-bg: #22223a;
+  --key-border: #3a3a5a;
+  --key-text: #aaa;
+  --overlay-bg: rgba(10, 10, 20, 0.75);
+}
+
+[data-skin="neon"] {
+  --bg: #000;
+  --text: #f0f0ff;
+  --accent: #00f0ff;
+  --accent-hover: #8ff8ff;
+  --on-accent: #000;
+  --danger: #ff2bd6;
+  --surface: #000;
+  --border: #00f0ff;
+  --board-shadow: 0 0 24px rgba(0, 240, 255, 0.45);
+  --text-shadow: 0 0 12px currentColor;
+  --label: #ff5ce0;
+  --muted: #a8a8d0;
+  --key-bg: #0a0a1a;
+  --key-border: #5a3cff;
+  --key-text: #d0d0ff;
+  --overlay-bg: rgba(0, 0, 0, 0.8);
+}
+
+[data-skin="pastel"] {
+  --bg: #f7ecf5;
+  --text: #55496a;
+  --accent: #7a5bb0;
+  --accent-hover: #6a4b9f;
+  --on-accent: #fff;
+  --danger: #b8476a;
+  --surface: #fffafd;
+  --border: #e0cfe4;
+  --radius: 14px;
+  --board-shadow: 0 8px 32px rgba(122, 91, 176, 0.18);
+  --label: #76688a;
+  --muted: #6b5f7e;
+  --key-bg: #fff;
+  --key-border: #d9c6e0;
+  --key-text: #5f5274;
+  --overlay-bg: rgba(247, 236, 245, 0.8);
+}
+
+[data-skin="pixel"] {
+  --font: 'Courier New', Courier, monospace;
+  --bg: #1d2b53;
+  --text: #fff1e8;
+  --accent: #ffec27;
+  --accent-hover: #fff59a;
+  --on-accent: #1d2b53;
+  --danger: #ff77a8;
+  --surface: #141c36;
+  --border: #fff1e8;
+  --border-width: 3px;
+  --radius: 0px;
+  --board-shadow: 8px 8px 0 rgba(0, 0, 0, 0.45);
+  --text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  --label: #83c8ff;
+  --muted: #c2c3c7;
+  --key-bg: #2f4078;
+  --key-border: #83c8ff;
+  --key-text: #fff1e8;
+  --overlay-bg: rgba(20, 28, 54, 0.85);
+}
+
 body {
-  background: #0f0f17;
-  color: #e0e0e0;
-  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -24,7 +109,8 @@ body {
   font-size: 32px;
   font-weight: 800;
   letter-spacing: 8px;
-  color: #7aa2f7;
+  color: var(--accent);
+  text-shadow: var(--text-shadow);
   margin-bottom: 16px;
 }
 
@@ -36,10 +122,10 @@ body {
 
 #board {
   display: block;
-  border: 1px solid #2a2a3a;
-  background: #1a1a25;
-  border-radius: 4px;
-  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  border: var(--border-width) solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--board-shadow);
 }
 
 /* ---- Panel lateral ---- */
@@ -60,23 +146,23 @@ body {
 .label {
   font-size: 10px;
   letter-spacing: 2px;
-  color: #555570;
+  color: var(--label);
   font-weight: 600;
 }
 
 .value {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-value);
   font-size: 26px;
   font-weight: 700;
-  color: #7aa2f7;
+  color: var(--accent);
   letter-spacing: 1px;
 }
 
 #next-canvas {
   display: block;
-  border: 1px solid #2a2a3a;
-  background: #1a1a25;
-  border-radius: 4px;
+  border: var(--border-width) solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius);
 }
 
 /* ---- Controles ---- */
@@ -89,20 +175,79 @@ body {
 
 .controls li {
   font-size: 12px;
-  color: #888;
+  color: var(--muted);
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
 kbd {
-  background: #22223a;
-  border: 1px solid #3a3a5a;
+  background: var(--key-bg);
+  border: 1px solid var(--key-border);
   border-radius: 3px;
   padding: 1px 6px;
   font-size: 11px;
   font-family: inherit;
-  color: #aaa;
+  color: var(--key-text);
+}
+
+/* ---- Selector de skin ---- */
+.skins {
+  /* fuera del panel y del overlay: no alarga la página y se puede usar en pausa y en game over */
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skin-picker {
+  display: grid;
+  gap: 6px;
+}
+
+.skin-picker button {
+  background: var(--key-bg);
+  border: 1px solid var(--key-border);
+  border-radius: min(var(--radius), 8px);
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--key-text);
+  cursor: pointer;
+}
+
+.skin-picker button:hover {
+  border-color: var(--accent);
+}
+
+.skin-picker button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.skin-picker button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  body {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .skins {
+    position: static;
+  }
+
+  .skin-picker {
+    grid-auto-flow: column;
+  }
 }
 
 /* ---- Overlay ---- */
@@ -112,9 +257,9 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 10, 20, 0.75);
+  background: var(--overlay-bg);
   backdrop-filter: blur(4px);
-  border-radius: 4px;
+  border-radius: var(--radius);
 }
 
 .overlay.hidden {
@@ -133,13 +278,14 @@ kbd {
   font-size: 28px;
   font-weight: 800;
   letter-spacing: 4px;
-  color: #e57373;
+  color: var(--danger);
+  text-shadow: var(--text-shadow);
 }
 
 #overlay-score {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-value);
   font-size: 14px;
-  color: #7aa2f7;
+  color: var(--accent);
 }
 
 /* Opciones exclusivas del menú de pausa (el overlay se comparte con game over) */
@@ -149,8 +295,8 @@ kbd {
 
 .overlay-btn {
   margin-top: 8px;
-  background: #7aa2f7;
-  color: #0f0f17;
+  background: var(--accent);
+  color: var(--on-accent);
   border: none;
   border-radius: 6px;
   padding: 10px 28px;
@@ -162,12 +308,12 @@ kbd {
 }
 
 .overlay-btn:hover {
-  background: #9bbdff;
+  background: var(--accent-hover);
 }
 
 .overlay-btn:focus-visible,
 #start-level:focus-visible {
-  outline: 2px solid #e0e0e0;
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -189,13 +335,13 @@ kbd {
 .start-level-note {
   grid-column: 1 / -1;
   font-size: 11px;
-  color: #888;
+  color: var(--muted);
 }
 
 #start-level {
-  background: #22223a;
-  color: #e0e0e0;
-  border: 1px solid #3a3a5a;
+  background: var(--key-bg);
+  color: var(--text);
+  border: 1px solid var(--key-border);
   border-radius: 6px;
   padding: 4px 8px;
   font: inherit;

@@ -4,6 +4,7 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
+// Retro palette; the other skins define theirs in SKINS
 const COLORS = [
   null,
   '#4dd0e1', // I - cyan
@@ -29,6 +30,82 @@ const PIECES = [
 const LINE_SCORES = [0, 100, 300, 500, 800];
 const MAX_START_LEVEL = 10;
 
+const SKIN_KEY = 'tetris-skin';
+const DEFAULT_SKIN = 'retro';
+
+// 10×10 texture for the pixel skin: L = light, D = dark, . = base color
+const PIXEL_TEXTURE = [
+  'LLLLLLLLLD',
+  'L........D',
+  'L.LL...D.D',
+  'L.L......D',
+  'L....D...D',
+  'L...D....D',
+  'L......L.D',
+  'L.D...LL.D',
+  'L........D',
+  'DDDDDDDDDD',
+];
+
+// Canvas side of each skin; the page side is the matching [data-skin] block in style.css.
+// drawBlock receives pixel coordinates; the caller sets globalAlpha and restores the context.
+const SKINS = {
+  retro: {
+    colors: COLORS,
+    grid: '#22222e',
+    ghostAlpha: 0.2,
+    drawBlock(context, px, py, size, color) {
+      context.fillStyle = color;
+      context.fillRect(px + 1, py + 1, size - 2, size - 2);
+      // highlight
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(px + 1, py + 1, size - 2, 4);
+    },
+  },
+  neon: {
+    colors: [null, '#00f0ff', '#fff200', '#d400ff', '#39ff14', '#ff1744', '#4d6bff', '#ff8c00'],
+    grid: '#15152a',
+    ghostAlpha: 0.35,
+    drawBlock(context, px, py, size, color) {
+      context.fillStyle = color + '40';
+      context.fillRect(px + 3, py + 3, size - 6, size - 6);
+      context.shadowColor = color;
+      context.shadowBlur = 12;
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.strokeRect(px + 4, py + 4, size - 8, size - 8);
+    },
+  },
+  pastel: {
+    colors: [null, '#8fd3e8', '#f5d76e', '#cfa5e6', '#98d8a8', '#f5a0a0', '#a0aef0', '#f9bc8a'],
+    grid: '#eee3ee',
+    ghostAlpha: 0.4,
+    drawBlock(context, px, py, size, color) {
+      context.fillStyle = color;
+      fillRounded(context, px + 1, py + 1, size - 2, size - 2, 8);
+      context.fillStyle = 'rgba(255,255,255,0.45)';
+      fillRounded(context, px + 6, py + 5, size - 12, 5, 2.5);
+    },
+  },
+  pixel: {
+    colors: [null, '#29adff', '#ffcc27', '#a05090', '#00b543', '#e8304f', '#4a5fc1', '#f07818'],
+    grid: '#2c3a5c',
+    ghostAlpha: 0.3,
+    drawBlock(context, px, py, size, color) {
+      context.fillStyle = color;
+      context.fillRect(px, py, size, size);
+      const dot = size / PIXEL_TEXTURE.length;
+      PIXEL_TEXTURE.forEach((row, r) => {
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] === '.') continue;
+          context.fillStyle = row[c] === 'L' ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)';
+          context.fillRect(px + c * dot, py + r * dot, dot, dot);
+        }
+      });
+    },
+  },
+};
+
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
@@ -44,6 +121,7 @@ const resumeBtn = document.getElementById('resume-btn');
 const controlsBtn = document.getElementById('controls-btn');
 const pauseControls = document.getElementById('pause-controls');
 const startLevelSelect = document.getElementById('start-level');
+const skinPicker = document.getElementById('skin-picker');
 
 let board, current, next, score, lines, level, baseLevel, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
@@ -56,6 +134,9 @@ const gameKeys = new Set();
 
 // True while the Space press that opened the pause menu is still held.
 let pausedWithSpace = false;
+
+// User preference, not game state: init() must not reset it
+let skin = SKINS[DEFAULT_SKIN];
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -177,18 +258,24 @@ function updateHUD() {
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
+  context.save();
   context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  skin.drawBlock(context, x * size, y * size, size, skin.colors[colorIndex]);
+  context.restore();
+}
+
+function fillRounded(context, x, y, w, h, radius) {
+  context.beginPath();
+  context.moveTo(x + radius, y);
+  context.arcTo(x + w, y, x + w, y + h, radius);
+  context.arcTo(x + w, y + h, x, y + h, radius);
+  context.arcTo(x, y + h, x, y, radius);
+  context.arcTo(x, y, x + w, y, radius);
+  context.fill();
 }
 
 function drawGrid() {
-  ctx.strokeStyle = '#22222e';
+  ctx.strokeStyle = skin.grid;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -218,7 +305,7 @@ function draw() {
   for (let r = 0; r < current.shape.length; r++)
     for (let c = 0; c < current.shape[r].length; c++)
       if (current.shape[r][c])
-        drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, 0.2);
+        drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, skin.ghostAlpha);
 
   // current piece
   for (let r = 0; r < current.shape.length; r++)
@@ -235,6 +322,35 @@ function drawNext() {
   for (let r = 0; r < shape.length; r++)
     for (let c = 0; c < shape[r].length; c++)
       drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
+}
+
+function loadSkin() {
+  try {
+    return localStorage.getItem(SKIN_KEY);
+  } catch {
+    return null; // storage blocked or unavailable
+  }
+}
+
+function saveSkin(name) {
+  try {
+    localStorage.setItem(SKIN_KEY, name);
+  } catch {
+    // the skin still applies for this session
+  }
+}
+
+function applySkin(name) {
+  if (!Object.hasOwn(SKINS, name)) name = DEFAULT_SKIN;
+  skin = SKINS[name];
+  document.documentElement.dataset.skin = name;
+  for (const btn of skinPicker.querySelectorAll('button'))
+    btn.setAttribute('aria-pressed', String(btn.dataset.skinName === name));
+  // the loop is stopped while paused or game over, and the preview is only drawn on spawn()
+  if (current) {
+    draw();
+    drawNext();
+  }
 }
 
 function endGame() {
@@ -377,4 +493,19 @@ resumeBtn.addEventListener('click', togglePause);
 controlsBtn.addEventListener('click', () => showControls(pauseControls.hidden));
 startLevelSelect.addEventListener('change', () => { startLevel = Number(startLevelSelect.value); });
 
+// Keep focus off the picker so game keys never activate it
+skinPicker.addEventListener('mousedown', e => e.preventDefault());
+skinPicker.addEventListener('keyup', e => {
+  // some browsers click a focused button on Space keyup even if keydown was prevented
+  if (e.code === 'Space' && !paused && !gameOver) e.preventDefault();
+});
+skinPicker.addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  applySkin(btn.dataset.skinName);
+  saveSkin(btn.dataset.skinName);
+  btn.blur();
+});
+
+applySkin(loadSkin());
 init();
